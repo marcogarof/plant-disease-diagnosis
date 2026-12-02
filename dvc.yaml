@@ -1,0 +1,35 @@
+stages:
+  download:
+    cmd: python -m plant_disease_diagnosis.dataset
+    deps:
+      - plant_disease_diagnosis/dataset.py
+    params:
+      - data.source
+      - data.revision
+      - data.variant
+    outs:
+      - data/raw/plantvillage
+
+  manifest:
+    cmd: python -m plant_disease_diagnosis.features
+    deps:
+      - data/raw/plantvillage
+      - plant_disease_diagnosis/features.py
+    params:
+      - data.variant
+    outs:
+      - data/interim/manifest.csv
+      - data/processed/labels.json
+
+  split:
+    cmd: python -m plant_disease_diagnosis.splitting
+    deps:
+      - data/interim/manifest.csv
+      - plant_disease_diagnosis/splitting.py
+    params:
+      - split.seed
+      - split.ratios
+    outs:
+      - data/processed/train.csv
+      - data/processed/val.csv
+      - data/processed/test.csv
