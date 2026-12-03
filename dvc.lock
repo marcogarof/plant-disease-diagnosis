@@ -1,0 +1,75 @@
+schema: '2.0'
+stages:
+  download:
+    cmd: python -m plant_disease_diagnosis.dataset
+    deps:
+    - path: plant_disease_diagnosis/dataset.py
+      hash: md5
+      md5: a72cd9455e5fd42e4498d6a5863529da
+      size: 2216
+    params:
+      params.yaml:
+        data.revision: 9e97599868962bd0079b8db4b7f1efa9185fa1e7
+        data.source: mohanty/PlantVillage
+        data.variant: color
+    outs:
+    - path: data/raw/plantvillage
+      hash: md5
+      md5: 1f069da0e353de79c70bfb3bb591e267.dir
+      size: 853215248
+      nfiles: 54306
+  manifest:
+    cmd: python -m plant_disease_diagnosis.features
+    deps:
+    - path: data/raw/plantvillage
+      hash: md5
+      md5: 1f069da0e353de79c70bfb3bb591e267.dir
+      size: 853215248
+      nfiles: 54306
+    - path: plant_disease_diagnosis/features.py
+      hash: md5
+      md5: 986da5b85e68c3155f02ee9e3cd9c663
+      size: 3518
+    params:
+      params.yaml:
+        data.variant: color
+    outs:
+    - path: data/interim/manifest.csv
+      hash: md5
+      md5: a976391630e32a38a58777ac8c96c57d
+      size: 10444157
+    - path: data/processed/labels.json
+      hash: md5
+      md5: 7aac80deef4711f60be61fdb92dea38a
+      size: 1395
+  split:
+    cmd: python -m plant_disease_diagnosis.splitting
+    deps:
+    - path: data/interim/manifest.csv
+      hash: md5
+      md5: a976391630e32a38a58777ac8c96c57d
+      size: 10444157
+    - path: plant_disease_diagnosis/splitting.py
+      hash: md5
+      md5: eefed3844f007cfc7a1e3b8f4c3d819a
+      size: 2331
+    params:
+      params.yaml:
+        split.ratios:
+          train: 0.7
+          val: 0.15
+          test: 0.15
+        split.seed: 42
+    outs:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 217de8ad563b61e6ef67a59dce006059
+      size: 1569327
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 10bf0bf8226564464855cc47a7ae3402
+      size: 7309289
+    - path: data/processed/val.csv
+      hash: md5
+      md5: 08c405e11f8b3a385bfb1dbe1522d8ac
+      size: 1565659

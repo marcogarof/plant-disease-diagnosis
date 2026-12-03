@@ -1,5 +1,10 @@
 # Data
-/data/
+/data/raw/*
+/data/interim/*
+/data/processed/*
+/data/external/*
+!/data/**/.gitkeep
+!/data/**/*.dvc
 
 # Mac OS-specific storage files
 .DS_Store

@@ -10,7 +10,6 @@ authors = [
   { name = "Marco Garofalo", email = "marcogarofalo08@gmail.com" },
   { name = "Luan Nurja", email = "nurjaluan5@gmail.com" },
 ]
-license = { file = "LICENSE" }
 readme = "README.md"
 classifiers = [
     "Programming Language :: Python :: 3",
