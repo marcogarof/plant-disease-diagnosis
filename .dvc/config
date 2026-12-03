@@ -1,4 +1,4 @@
 [core]
     remote = origin
 ['remote "origin"']
-    url = https://dagshub.com/marcogarof/plant-disease-diagnosis.dvc
+    url = https://dagshub.com/LuanNurja02/plant-disease-diagnosis.dvc
