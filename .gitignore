@@ -204,3 +204,5 @@ mlruns/
 
 # DVC-tracked model artifacts (only the placeholder is committed)
 models/*.pt
+# Per-candidate checkpoints produced by the model-selection script
+models/candidates/
