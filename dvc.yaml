@@ -33,3 +33,52 @@ stages:
       - data/processed/train.csv
       - data/processed/val.csv
       - data/processed/test.csv
+
+  train:
+    cmd: python -m plant_disease_diagnosis.modeling.train
+    deps:
+      - data/raw/plantvillage
+      - data/processed/train.csv
+      - data/processed/val.csv
+      - data/processed/labels.json
+      - plant_disease_diagnosis/config.py
+      - plant_disease_diagnosis/modeling/data.py
+      - plant_disease_diagnosis/modeling/model.py
+      - plant_disease_diagnosis/modeling/tracking.py
+      - plant_disease_diagnosis/modeling/evaluate.py
+      - plant_disease_diagnosis/modeling/train.py
+    params:
+      - split.seed
+      - train
+    outs:
+      - models/model.pt
+      - models/train_metadata.json
+
+  evaluate:
+    cmd: python -m plant_disease_diagnosis.modeling.evaluate
+    deps:
+      - models/model.pt
+      - models/train_metadata.json
+      - data/raw/plantvillage
+      - data/processed/val.csv
+      - data/processed/test.csv
+      - data/processed/labels.json
+      - plant_disease_diagnosis/config.py
+      - plant_disease_diagnosis/modeling/data.py
+      - plant_disease_diagnosis/modeling/model.py
+      - plant_disease_diagnosis/modeling/tracking.py
+      - plant_disease_diagnosis/modeling/evaluate.py
+    params:
+      - split.seed
+      - train.batch_size
+      - train.num_workers
+      - train.device
+      - train.mlflow_experiment
+      - evaluate
+    metrics:
+      - reports/eval_metrics.json:
+          cache: false
+    outs:
+      - reports/eval_per_class.csv
+      - reports/confusion_matrix.csv
+      - reports/figures/confusion_matrix.png
