@@ -1,7 +1,8 @@
 """Training entrypoint with validation selection and MLflow tracking on DagsHub."""
 
-import copy
 import json
+import os
+from pathlib import Path
 import random
 from typing import Annotated, Any
 
@@ -61,6 +62,22 @@ def _build_scheduler(
     )
 
 
+def _save_checkpoint_atomic(path: Path, checkpoint: dict[str, Any]) -> None:
+    """Save a checkpoint via a temp file so interruptions cannot corrupt it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_suffix(path.suffix + ".tmp")
+    torch.save(checkpoint, tmp_path)
+    os.replace(tmp_path, path)
+
+
+def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
+    """Write JSON via a temp file so interruptions cannot truncate it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_suffix(path.suffix + ".tmp")
+    tmp_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp_path, path)
+
+
 def _train_one_epoch(
     model: nn.Module,
     dataloader: torch.utils.data.DataLoader,
@@ -112,8 +129,14 @@ def train_model(
     learning_rate: float | None = None,
     device_name: str | None = None,
     smoke_test: bool = False,
+    checkpoint_path: Path | None = None,
+    metadata_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Train ResNet50 or DenseNet121, select best checkpoint on val, and log to MLflow."""
+    """Train ResNet50 or DenseNet121, select best checkpoint on val, and log to MLflow.
+
+    Checkpoint and metadata paths default to the DVC-tracked locations but can be
+    overridden, e.g. by the model-selection script to keep one file per candidate.
+    """
     params = load_params()
     train_cfg = params["train"]
     seed = int(params["split"]["seed"])
@@ -188,8 +211,12 @@ def train_model(
         f"tracking_uri={tracking_uri}"
     )
 
-    MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    metadata_path = MODELS_DIR / "train_metadata.json"
+    resolved_checkpoint_path = Path(checkpoint_path) if checkpoint_path is not None else MODEL_PATH
+    resolved_metadata_path = (
+        Path(metadata_path) if metadata_path is not None else MODELS_DIR / "train_metadata.json"
+    )
+    resolved_checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+    resolved_metadata_path.parent.mkdir(parents=True, exist_ok=True)
 
     best_val_macro_f1 = -1.0
     best_val_acc = 0.0
@@ -229,6 +256,36 @@ def train_model(
                 "data_revision": provenance.get("data_revision", "unknown"),
             }
         )
+
+        def persist_best(run_id: str) -> dict[str, Any]:
+            """Persist the best-so-far checkpoint and metadata after each improvement."""
+            assert best_state_dict is not None
+            _save_checkpoint_atomic(
+                resolved_checkpoint_path,
+                {
+                    "model_name": resolved_model,
+                    "weights": weights_tag,
+                    "num_classes": num_classes,
+                    "seed": seed,
+                    "best_epoch": best_epoch,
+                    "best_val_macro_f1": best_val_macro_f1,
+                    "best_val_acc": best_val_acc,
+                    "model_state_dict": best_state_dict,
+                },
+            )
+            metadata = {
+                "mlflow_run_id": run_id,
+                "model_name": resolved_model,
+                "weights": weights_tag,
+                "seed": seed,
+                "best_epoch": best_epoch,
+                "best_val_macro_f1": best_val_macro_f1,
+                "best_val_acc": best_val_acc,
+                "smoke_test": smoke_test,
+                "provenance": provenance,
+            }
+            _write_json_atomic(resolved_metadata_path, metadata)
+            return metadata
 
         for epoch in range(1, resolved_epochs + 1):
             train_loss, train_acc, train_macro_f1 = _train_one_epoch(
@@ -278,33 +335,20 @@ def train_model(
                 best_val_macro_f1 = val_macro_f1
                 best_val_acc = val_acc
                 best_epoch = epoch
-                best_state_dict = copy.deepcopy(model.state_dict())
+                # Keep the best weights on CPU: frees accelerator memory and makes
+                # the checkpoint usable even if the process is interrupted later.
+                best_state_dict = {
+                    name: tensor.detach().cpu().clone()
+                    for name, tensor in model.state_dict().items()
+                }
+                persist_best(run.info.run_id)
+                logger.info(
+                    f"New best checkpoint at epoch {best_epoch} "
+                    f"(val_macro_f1={best_val_macro_f1:.4f}) saved to {resolved_checkpoint_path}"
+                )
 
         assert best_state_dict is not None
-        checkpoint = {
-            "model_name": resolved_model,
-            "weights": weights_tag,
-            "num_classes": num_classes,
-            "seed": seed,
-            "best_epoch": best_epoch,
-            "best_val_macro_f1": best_val_macro_f1,
-            "best_val_acc": best_val_acc,
-            "model_state_dict": best_state_dict,
-        }
-        torch.save(checkpoint, MODEL_PATH)
-
-        metadata = {
-            "mlflow_run_id": run.info.run_id,
-            "model_name": resolved_model,
-            "weights": weights_tag,
-            "seed": seed,
-            "best_epoch": best_epoch,
-            "best_val_macro_f1": best_val_macro_f1,
-            "best_val_acc": best_val_acc,
-            "smoke_test": smoke_test,
-            "provenance": provenance,
-        }
-        metadata_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+        metadata = persist_best(run.info.run_id)
 
         mlflow.log_metrics(
             {
@@ -313,8 +357,8 @@ def train_model(
                 "best_epoch": float(best_epoch),
             }
         )
-        mlflow.log_artifact(str(MODEL_PATH), artifact_path="model")
-        mlflow.log_artifact(str(metadata_path), artifact_path="model")
+        mlflow.log_artifact(str(resolved_checkpoint_path), artifact_path="model")
+        mlflow.log_artifact(str(resolved_metadata_path), artifact_path="model")
         mlflow.log_artifact(str(LABELS_FILE), artifact_path="model")
         mlflow.log_artifact(str(PARAMS_FILE), artifact_path="config")
 
@@ -326,7 +370,7 @@ def train_model(
 
     logger.success(
         f"Training finished. Best epoch={best_epoch}, "
-        f"best_val_macro_f1={best_val_macro_f1:.4f}, saved to {MODEL_PATH}"
+        f"best_val_macro_f1={best_val_macro_f1:.4f}, saved to {resolved_checkpoint_path}"
     )
     return metadata
 
@@ -357,6 +401,14 @@ def main(
         bool,
         typer.Option(help="Run a quick end-to-end smoke test on a small subset."),
     ] = False,
+    checkpoint_path: Annotated[
+        Path | None,
+        typer.Option(help="Override checkpoint output path (default: models/model.pt)."),
+    ] = None,
+    metadata_path: Annotated[
+        Path | None,
+        typer.Option(help="Override training metadata output path."),
+    ] = None,
 ) -> None:
     """CLI entrypoint for training a plant disease classifier."""
     train_model(
@@ -366,6 +418,8 @@ def main(
         learning_rate=learning_rate,
         device_name=device,
         smoke_test=smoke_test,
+        checkpoint_path=checkpoint_path,
+        metadata_path=metadata_path,
     )
 
 

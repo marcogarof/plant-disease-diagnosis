@@ -149,6 +149,7 @@ def _read_train_metadata(
 def evaluate_model(
     split: str,
     checkpoint_path: Path = MODEL_PATH,
+    metadata_path: Path | None = None,
     batch_size: int | None = None,
     device_name: str | None = None,
     max_samples: int | None = None,
@@ -190,7 +191,10 @@ def evaluate_model(
     cm_csv_path = REPORTS_DIR / "confusion_matrix.csv"
     cm_fig_path = FIGURES_DIR / "confusion_matrix.png"
 
-    train_meta = _read_train_metadata()
+    resolved_metadata_path = (
+        Path(metadata_path) if metadata_path is not None else MODELS_DIR / "train_metadata.json"
+    )
+    train_meta = _read_train_metadata(resolved_metadata_path)
     train_run_id = train_meta.get("mlflow_run_id")
 
     per_class_df.to_csv(per_class_path, index=False, lineterminator="\n")
@@ -273,6 +277,10 @@ def main(
         Path,
         typer.Option(help="Path to trained model checkpoint."),
     ] = MODEL_PATH,
+    metadata: Annotated[
+        Path | None,
+        typer.Option(help="Path to training metadata (default: models/train_metadata.json)."),
+    ] = None,
     batch_size: Annotated[
         int | None,
         typer.Option(help="Override evaluation batch size."),
@@ -298,6 +306,7 @@ def main(
     evaluate_model(
         split=target_split,
         checkpoint_path=checkpoint,
+        metadata_path=metadata,
         batch_size=batch_size,
         device_name=device,
         max_samples=max_samples,
