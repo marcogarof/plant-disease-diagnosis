@@ -22,7 +22,7 @@ train:
   weight_decay: 0.0001
   scheduler: cosine  # Supported: cosine, plateau, none
   use_class_weights: true
-  num_workers: 2
+  num_workers: 0
   device: auto  # Supported: auto, cuda, mps, cpu
   mlflow_experiment: plant-disease-diagnosis
 
