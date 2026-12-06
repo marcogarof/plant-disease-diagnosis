@@ -1,8 +1,14 @@
-"""Model selection: train candidates, compare them on validation, keep the best.
+"""Model selection: compare candidates on validation and promote the best.
 
-Each candidate is trained and evaluated on the validation split only. The winner
-is chosen by validation macro-F1 (accuracy as tie-breaker), copied to the
-DVC-tracked ``models/model.pt`` path, and optionally evaluated once on test.
+Two modes:
+
+* training mode (default): train one or more candidates sequentially, evaluate
+  each on validation and promote the best;
+* --from-existing: skip training, compare the candidates already saved on disk
+  (e.g. from previous sessions) and promote the best.
+
+In both cases the test split is evaluated only at the end, and only for the
+promoted model, so it is never used to choose between models.
 """
 
 import json
@@ -78,11 +84,79 @@ def _update_model_param(params_path: Path, model_name: str) -> None:
     raise ValueError("Could not find 'model_name' under 'train:' in params.yaml.")
 
 
+def _read_metadata(path: Path) -> dict[str, Any] | None:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning(f"Skipping unreadable metadata {path}: {exc}")
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def _load_existing_results(candidates: list[str]) -> list[dict[str, Any]]:
+    """Collect validation results of candidates already trained on disk.
+
+    Reads ``models/candidates/<model>.json`` plus the DVC-tracked
+    ``models/train_metadata.json`` (e.g. from a ``dvc repro train`` run).
+    Smoke-test candidates are ignored, and duplicates are removed by run id.
+    """
+    entries: list[tuple[Path, Path]] = [
+        (path, CANDIDATES_DIR / f"{path.stem}.pt")
+        for path in sorted(CANDIDATES_DIR.glob("*.json"))
+    ]
+    if BEST_METADATA_PATH.exists():
+        entries.append((BEST_METADATA_PATH, MODEL_PATH))
+
+    results: list[dict[str, Any]] = []
+    seen_run_ids: set[str] = set()
+    for metadata_path, checkpoint_path in entries:
+        payload = _read_metadata(metadata_path)
+        if payload is None:
+            continue
+        model_name = str(payload.get("model_name", ""))
+        if model_name not in candidates:
+            continue
+        if bool(payload.get("smoke_test", False)):
+            logger.info(f"Ignoring smoke-test candidate: {metadata_path}")
+            continue
+        run_id = str(payload.get("mlflow_run_id", ""))
+        if run_id and run_id in seen_run_ids:
+            continue
+        if "best_val_macro_f1" not in payload or "best_val_acc" not in payload:
+            logger.warning(f"Skipping metadata without validation metrics: {metadata_path}")
+            continue
+        if not checkpoint_path.exists():
+            results.append(
+                {
+                    "model_name": model_name,
+                    "status": "missing_checkpoint",
+                    "checkpoint": str(checkpoint_path),
+                    "metadata": str(metadata_path),
+                }
+            )
+            continue
+
+        if run_id:
+            seen_run_ids.add(run_id)
+        results.append(
+            {
+                "model_name": model_name,
+                "status": "ok",
+                "checkpoint": str(checkpoint_path),
+                "metadata": str(metadata_path),
+                "val_accuracy": float(payload["best_val_acc"]),
+                "val_macro_f1": float(payload["best_val_macro_f1"]),
+                "mlflow_run_id": run_id,
+            }
+        )
+    return results
+
+
 @app.command()
 def main(
     models: Annotated[
         str,
-        typer.Option(help="Comma-separated candidates to train and compare."),
+        typer.Option(help="Comma-separated candidates to train or compare."),
     ] = "resnet50,densenet121",
     epochs: Annotated[
         int | None,
@@ -116,65 +190,77 @@ def main(
         bool,
         typer.Option(help="Write the winning model into train.model_name in params.yaml."),
     ] = True,
+    from_existing: Annotated[
+        bool,
+        typer.Option(
+            help="Skip training: compare candidates already saved under models/candidates."
+        ),
+    ] = False,
 ) -> None:
-    """Train every candidate on the train split and select the best on validation."""
+    """Train or compare candidates, promote the best on validation, then test it."""
     candidates = _parse_models(models)
+    if from_existing and smoke_test:
+        raise typer.BadParameter("--from-existing cannot be combined with --smoke-test.")
     if smoke_test and max_samples is None:
         max_samples = 76
 
-    CANDIDATES_DIR.mkdir(parents=True, exist_ok=True)
-    results: list[dict[str, Any]] = []
+    results: list[dict[str, Any]]
+    if from_existing:
+        logger.info(f"Comparing existing candidates: {', '.join(candidates)}")
+        results = _load_existing_results(candidates)
+    else:
+        CANDIDATES_DIR.mkdir(parents=True, exist_ok=True)
+        results = []
+        for model_name in candidates:
+            checkpoint_path = CANDIDATES_DIR / f"{model_name}.pt"
+            metadata_path = CANDIDATES_DIR / f"{model_name}.json"
+            logger.info(f"=== Candidate {model_name}: training ===")
+            try:
+                train_model(
+                    model_name=model_name,
+                    epochs=epochs,
+                    batch_size=batch_size,
+                    learning_rate=learning_rate,
+                    device_name=device,
+                    smoke_test=smoke_test,
+                    checkpoint_path=checkpoint_path,
+                    metadata_path=metadata_path,
+                )
+                logger.info(f"=== Candidate {model_name}: validation ===")
+                payload = evaluate_model(
+                    split="val",
+                    checkpoint_path=checkpoint_path,
+                    metadata_path=metadata_path,
+                    batch_size=batch_size,
+                    device_name=device,
+                    max_samples=max_samples,
+                )
+            except Exception as exc:  # noqa: BLE001 - keep going with the other candidates
+                logger.exception(f"Candidate {model_name} failed: {exc}")
+                results.append(
+                    {
+                        "model_name": model_name,
+                        "status": "failed",
+                        "error": f"{type(exc).__name__}: {exc}",
+                    }
+                )
+                continue
 
-    for model_name in candidates:
-        checkpoint_path = CANDIDATES_DIR / f"{model_name}.pt"
-        metadata_path = CANDIDATES_DIR / f"{model_name}.json"
-        logger.info(f"=== Candidate {model_name}: training ===")
-        try:
-            train_model(
-                model_name=model_name,
-                epochs=epochs,
-                batch_size=batch_size,
-                learning_rate=learning_rate,
-                device_name=device,
-                smoke_test=smoke_test,
-                checkpoint_path=checkpoint_path,
-                metadata_path=metadata_path,
-            )
-            logger.info(f"=== Candidate {model_name}: validation ===")
-            payload = evaluate_model(
-                split="val",
-                checkpoint_path=checkpoint_path,
-                metadata_path=metadata_path,
-                batch_size=batch_size,
-                device_name=device,
-                max_samples=max_samples,
-            )
-        except Exception as exc:  # noqa: BLE001 - keep going with the other candidates
-            logger.exception(f"Candidate {model_name} failed: {exc}")
             results.append(
                 {
                     "model_name": model_name,
-                    "status": "failed",
-                    "error": f"{type(exc).__name__}: {exc}",
+                    "status": "ok",
+                    "checkpoint": str(checkpoint_path),
+                    "metadata": str(metadata_path),
+                    "val_accuracy": payload["accuracy"],
+                    "val_macro_f1": payload["macro_f1"],
+                    "mlflow_run_id": payload["mlflow_run_id"],
                 }
             )
-            continue
-
-        results.append(
-            {
-                "model_name": model_name,
-                "status": "ok",
-                "checkpoint": str(checkpoint_path),
-                "metadata": str(metadata_path),
-                "val_accuracy": payload["accuracy"],
-                "val_macro_f1": payload["macro_f1"],
-                "mlflow_run_id": payload["mlflow_run_id"],
-            }
-        )
 
     completed = [result for result in results if result["status"] == "ok"]
     if not completed:
-        logger.error("No candidate completed: nothing to select.")
+        logger.error("No candidate available: nothing to select.")
         raise typer.Exit(code=1)
 
     best = _pick_best(completed)
@@ -187,15 +273,16 @@ def main(
     shutil.copy2(best["checkpoint"], MODEL_PATH)
     shutil.copy2(best["metadata"], BEST_METADATA_PATH)
 
-    # Re-evaluate the deployed checkpoint so local reports match models/model.pt.
-    evaluate_model(
-        split="val",
-        checkpoint_path=MODEL_PATH,
-        metadata_path=BEST_METADATA_PATH,
-        batch_size=batch_size,
-        device_name=device,
-        max_samples=max_samples,
-    )
+    if not from_existing:
+        # Re-evaluate the freshly deployed checkpoint so local reports match it.
+        evaluate_model(
+            split="val",
+            checkpoint_path=MODEL_PATH,
+            metadata_path=BEST_METADATA_PATH,
+            batch_size=batch_size,
+            device_name=device,
+            max_samples=max_samples,
+        )
 
     test_payload: dict[str, Any] | None = None
     if evaluate_test:
@@ -214,6 +301,7 @@ def main(
         params_updated = True
 
     summary: dict[str, Any] = {
+        "mode": "from_existing" if from_existing else "train",
         "selection_split": "val",
         "selection_metric": SELECTION_METRIC,
         "winner": best["model_name"],
