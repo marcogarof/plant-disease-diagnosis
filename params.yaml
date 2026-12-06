@@ -13,11 +13,11 @@ split:
     test: 0.15
 
 train:
-  model_name: resnet50  # Supported: resnet50, densenet121
+  model_name: densenet121  # Supported: resnet50, densenet121
   pretrained: true
   freeze_backbone: false
-  epochs: 10
-  batch_size: 32
+  epochs: 3
+  batch_size: 16
   learning_rate: 0.0001
   weight_decay: 0.0001
   scheduler: cosine  # Supported: cosine, plateau, none
@@ -27,4 +27,4 @@ train:
   mlflow_experiment: plant-disease-diagnosis
 
 evaluate:
-  split: val  # Use val during model selection; switch to test only for final evaluation
+  split: test  # Model selection used val; the final model is evaluated once on test
