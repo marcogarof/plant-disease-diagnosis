@@ -7,6 +7,7 @@ from typing import Annotated, Any
 from loguru import logger
 import matplotlib
 import mlflow
+from mlflow.tracking import MlflowClient
 import numpy as np
 import pandas as pd
 import seaborn as sns
@@ -153,9 +154,15 @@ def evaluate_model(
     batch_size: int | None = None,
     device_name: str | None = None,
     max_samples: int | None = None,
-    new_run: bool = False,
+    new_run: bool = True,
 ) -> dict[str, Any]:
-    """Evaluate a saved checkpoint on val or test, save reports, and log to MLflow."""
+    """Evaluate a saved checkpoint on val or test, save reports, and log to MLflow.
+
+    By default each evaluation is logged to a dedicated run named
+    ``<model>-eval-<split>``, linked to the training run through the
+    ``parent_train_run_id`` tag. Set ``new_run=False`` to append the metrics to
+    the training run instead.
+    """
     if split not in VALID_SPLITS:
         raise ValueError(f"Unsupported split '{split}'. Expected one of {VALID_SPLITS}.")
 
@@ -221,6 +228,11 @@ def evaluate_model(
             mlflow.set_tags({**provenance, "eval_split": split, "seed": str(seed)})
             if train_run_id:
                 mlflow.set_tag("parent_train_run_id", str(train_run_id))
+                # Record on the training run that this split was evaluated,
+                # without mixing the evaluation metrics into it.
+                client = MlflowClient()
+                client.set_tag(train_run_id, f"evaluated_{split}", "true")
+                client.set_tag(train_run_id, f"evaluated_{split}_run_id", run.info.run_id)
             mlflow.log_params(
                 {
                     "model_name": model_name,
@@ -296,9 +308,13 @@ def main(
     new_run: Annotated[
         bool,
         typer.Option(
-            help="Log evaluation into a dedicated MLflow run instead of the training run."
+            "--new-run/--reuse-train-run",
+            help=(
+                "Log evaluation into a dedicated MLflow run (default) or append "
+                "the metrics to the training run."
+            ),
         ),
-    ] = False,
+    ] = True,
 ) -> None:
     """CLI entrypoint for evaluating a trained plant disease model."""
     params = load_params()

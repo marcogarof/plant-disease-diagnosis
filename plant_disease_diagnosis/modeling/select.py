@@ -8,7 +8,8 @@ Two modes:
   (e.g. from previous sessions) and promote the best.
 
 In both cases the test split is evaluated only at the end, and only for the
-promoted model, so it is never used to choose between models.
+promoted model, so it is never used to choose between models. Each evaluation
+is logged to its own MLflow run, linked to the training run.
 """
 
 import json
@@ -234,6 +235,7 @@ def main(
                     batch_size=batch_size,
                     device_name=device,
                     max_samples=max_samples,
+                    new_run=True,
                 )
             except Exception as exc:  # noqa: BLE001 - keep going with the other candidates
                 logger.exception(f"Candidate {model_name} failed: {exc}")
@@ -282,6 +284,7 @@ def main(
             batch_size=batch_size,
             device_name=device,
             max_samples=max_samples,
+            new_run=True,
         )
 
     test_payload: dict[str, Any] | None = None
@@ -293,6 +296,7 @@ def main(
             batch_size=batch_size,
             device_name=device,
             max_samples=max_samples,
+            new_run=True,
         )
 
     params_updated = False
@@ -315,6 +319,7 @@ def main(
             "accuracy": test_payload["accuracy"],
             "macro_f1": test_payload["macro_f1"],
             "weighted_f1": test_payload["weighted_f1"],
+            "mlflow_run_id": test_payload.get("mlflow_run_id"),
         }
     _write_json_atomic(REPORTS_DIR / "selection.json", summary)
 
