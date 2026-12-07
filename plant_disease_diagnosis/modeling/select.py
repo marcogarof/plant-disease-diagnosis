@@ -319,7 +319,6 @@ def main(
             "accuracy": test_payload["accuracy"],
             "macro_f1": test_payload["macro_f1"],
             "weighted_f1": test_payload["weighted_f1"],
-            "mlflow_run_id": test_payload.get("mlflow_run_id"),
         }
     _write_json_atomic(REPORTS_DIR / "selection.json", summary)
 

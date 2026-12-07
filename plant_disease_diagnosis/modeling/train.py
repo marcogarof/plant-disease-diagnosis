@@ -25,6 +25,7 @@ from plant_disease_diagnosis.config import (
     load_params,
 )
 from plant_disease_diagnosis.modeling.data import (
+    INPUT_SIZE,
     build_dataloader,
     compute_class_weights,
     load_labels,
@@ -363,10 +364,16 @@ def train_model(
         mlflow.log_artifact(str(PARAMS_FILE), artifact_path="config")
 
         model.load_state_dict(best_state_dict)
+        input_example = np.zeros((1, 3, INPUT_SIZE, INPUT_SIZE), dtype=np.float32)
         try:
-            mlflow.pytorch.log_model(model.to("cpu"), artifact_path="pytorch_model")
-        except (mlflow.exceptions.MlflowException, OSError) as exc:
-            logger.warning(f"Skipping mlflow.pytorch.log_model on remote server: {exc}")
+            mlflow.pytorch.log_model(
+                model.to("cpu"), name="pytorch_model", input_example=input_example
+            )
+        except (mlflow.exceptions.MlflowException, OSError, RuntimeError) as exc:
+            logger.warning(f"Falling back to pickle model serialization: {exc}")
+            mlflow.pytorch.log_model(
+                model, name="pytorch_model-pickle", serialization_format="pickle"
+            )
 
     logger.success(
         f"Training finished. Best epoch={best_epoch}, "

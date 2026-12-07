@@ -25,7 +25,12 @@ from plant_disease_diagnosis.config import (
     REPORTS_DIR,
     load_params,
 )
-from plant_disease_diagnosis.modeling.data import VALID_SPLITS, build_dataloader, load_labels
+from plant_disease_diagnosis.modeling.data import (
+    INPUT_SIZE,
+    VALID_SPLITS,
+    build_dataloader,
+    load_labels,
+)
 from plant_disease_diagnosis.modeling.model import load_model_from_checkpoint, resolve_device
 from plant_disease_diagnosis.modeling.tracking import collect_provenance_tags, configure_mlflow
 
@@ -162,6 +167,9 @@ def evaluate_model(
     ``<model>-eval-<split>``, linked to the training run through the
     ``parent_train_run_id`` tag. Set ``new_run=False`` to append the metrics to
     the training run instead.
+
+    The MLflow run is opened before inference so its duration covers the real
+    evaluation time, not only the final logging calls.
     """
     if split not in VALID_SPLITS:
         raise ValueError(f"Unsupported split '{split}'. Expected one of {VALID_SPLITS}.")
@@ -188,9 +196,6 @@ def evaluate_model(
         shuffle=False,
     )
 
-    _, y_true, y_pred = run_inference(model, dataloader, device=device)
-    aggregate, per_class_df, cm = compute_classification_metrics(y_true, y_pred, labels_map)
-
     class_names = [labels_map[idx] for idx in sorted(labels_map)]
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     metrics_path = REPORTS_DIR / "eval_metrics.json"
@@ -204,17 +209,6 @@ def evaluate_model(
     train_meta = _read_train_metadata(resolved_metadata_path)
     train_run_id = train_meta.get("mlflow_run_id")
 
-    per_class_df.to_csv(per_class_path, index=False, lineterminator="\n")
-    pd.DataFrame(cm, index=class_names, columns=class_names).to_csv(
-        cm_csv_path, lineterminator="\n"
-    )
-    save_confusion_matrix_figure(
-        cm=cm,
-        class_names=class_names,
-        output_path=cm_fig_path,
-        title=f"{model_name} Confusion Matrix ({split}, n={len(split_df)})",
-    )
-
     configure_mlflow(train_cfg["mlflow_experiment"])
     provenance = collect_provenance_tags()
 
@@ -224,15 +218,11 @@ def evaluate_model(
         else {"run_name": f"{model_name}-eval-{split}"}
     )
     with mlflow.start_run(**run_kwargs) as run:
-        if new_run or not train_run_id:
+        is_eval_run = new_run or not train_run_id
+        if is_eval_run:
             mlflow.set_tags({**provenance, "eval_split": split, "seed": str(seed)})
             if train_run_id:
                 mlflow.set_tag("parent_train_run_id", str(train_run_id))
-                # Record on the training run that this split was evaluated,
-                # without mixing the evaluation metrics into it.
-                client = MlflowClient()
-                client.set_tag(train_run_id, f"evaluated_{split}", "true")
-                client.set_tag(train_run_id, f"evaluated_{split}_run_id", run.info.run_id)
             mlflow.log_params(
                 {
                     "model_name": model_name,
@@ -241,8 +231,21 @@ def evaluate_model(
                     "data_revision": provenance.get("data_revision", "unknown"),
                 }
             )
-        else:
-            mlflow.set_tag(f"evaluated_{split}", "true")
+
+        # Inference happens inside the run so MLflow measures the real duration.
+        _, y_true, y_pred = run_inference(model, dataloader, device=device)
+        aggregate, per_class_df, cm = compute_classification_metrics(y_true, y_pred, labels_map)
+
+        per_class_df.to_csv(per_class_path, index=False, lineterminator="\n")
+        pd.DataFrame(cm, index=class_names, columns=class_names).to_csv(
+            cm_csv_path, lineterminator="\n"
+        )
+        save_confusion_matrix_figure(
+            cm=cm,
+            class_names=class_names,
+            output_path=cm_fig_path,
+            title=f"{model_name} Confusion Matrix ({split}, n={len(split_df)})",
+        )
 
         mlflow.log_metrics(
             {
@@ -269,6 +272,23 @@ def evaluate_model(
         mlflow.log_artifact(str(per_class_path), artifact_path=artifact_dir)
         mlflow.log_artifact(str(cm_csv_path), artifact_path=artifact_dir)
         mlflow.log_artifact(str(cm_fig_path), artifact_path=artifact_dir)
+
+        if is_eval_run:
+            input_example = np.zeros((1, 3, INPUT_SIZE, INPUT_SIZE), dtype=np.float32)
+            try:
+                mlflow.pytorch.log_model(
+                    model.to("cpu"), name="model", input_example=input_example
+                )
+            except (mlflow.exceptions.MlflowException, OSError, RuntimeError) as exc:
+                logger.warning(f"Falling back to pickle model serialization: {exc}")
+                mlflow.pytorch.log_model(model, name="model-pickle", serialization_format="pickle")
+
+        # Mark the training run only after the evaluation was fully logged.
+        if train_run_id:
+            client = MlflowClient()
+            client.set_tag(train_run_id, f"evaluated_{split}", "true")
+            if is_eval_run:
+                client.set_tag(train_run_id, f"evaluated_{split}_run_id", run.info.run_id)
 
     logger.success(
         f"Evaluated {model_name} on '{split}' ({len(split_df)} samples): "

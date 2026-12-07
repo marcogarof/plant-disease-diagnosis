@@ -29,7 +29,6 @@
   "test_metrics": {
     "accuracy": 0.9920216030440653,
     "macro_f1": 0.9897376519953657,
-    "weighted_f1": 0.992069564919323,
-    "mlflow_run_id": "ff1bacfcca824ddf8ea766ea2c49ad0c"
+    "weighted_f1": 0.992069564919323
   }
 }
