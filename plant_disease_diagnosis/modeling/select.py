@@ -25,6 +25,7 @@ from plant_disease_diagnosis.config import (
     MODEL_PATH,
     MODELS_DIR,
     PARAMS_FILE,
+    PROJ_ROOT,
     REPORTS_DIR,
 )
 from plant_disease_diagnosis.modeling.evaluate import evaluate_model
@@ -37,10 +38,27 @@ BEST_METADATA_PATH = MODELS_DIR / "train_metadata.json"
 SELECTION_METRIC = "macro_f1"
 
 
+def _relative_path(path: Path) -> str:
+    """Return a project-relative POSIX path so reports stay portable across machines."""
+    try:
+        return path.resolve().relative_to(PROJ_ROOT).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def _json_default(value: Any) -> str:
+    """Serialize Path objects as project-relative strings."""
+    if isinstance(value, Path):
+        return _relative_path(value)
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
+
 def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = path.with_suffix(path.suffix + ".tmp")
-    tmp_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    tmp_path.write_text(
+        json.dumps(payload, indent=2, default=_json_default) + "\n", encoding="utf-8"
+    )
     os.replace(tmp_path, path)
 
 
@@ -131,8 +149,8 @@ def _load_existing_results(candidates: list[str]) -> list[dict[str, Any]]:
                 {
                     "model_name": model_name,
                     "status": "missing_checkpoint",
-                    "checkpoint": str(checkpoint_path),
-                    "metadata": str(metadata_path),
+                    "checkpoint": checkpoint_path,
+                    "metadata": metadata_path,
                 }
             )
             continue
@@ -143,8 +161,8 @@ def _load_existing_results(candidates: list[str]) -> list[dict[str, Any]]:
             {
                 "model_name": model_name,
                 "status": "ok",
-                "checkpoint": str(checkpoint_path),
-                "metadata": str(metadata_path),
+                "checkpoint": checkpoint_path,
+                "metadata": metadata_path,
                 "val_accuracy": float(payload["best_val_acc"]),
                 "val_macro_f1": float(payload["best_val_macro_f1"]),
                 "mlflow_run_id": run_id,
@@ -252,8 +270,8 @@ def main(
                 {
                     "model_name": model_name,
                     "status": "ok",
-                    "checkpoint": str(checkpoint_path),
-                    "metadata": str(metadata_path),
+                    "checkpoint": checkpoint_path,
+                    "metadata": metadata_path,
                     "val_accuracy": payload["accuracy"],
                     "val_macro_f1": payload["macro_f1"],
                     "mlflow_run_id": payload["mlflow_run_id"],
@@ -309,8 +327,8 @@ def main(
         "selection_split": "val",
         "selection_metric": SELECTION_METRIC,
         "winner": best["model_name"],
-        "winner_checkpoint": str(MODEL_PATH),
-        "winner_metadata": str(BEST_METADATA_PATH),
+        "winner_checkpoint": MODEL_PATH,
+        "winner_metadata": BEST_METADATA_PATH,
         "params_updated": params_updated,
         "results": results,
     }
