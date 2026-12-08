@@ -1,0 +1,34 @@
+{
+  "mode": "from_existing",
+  "selection_split": "val",
+  "selection_metric": "macro_f1",
+  "winner": "densenet121",
+  "winner_checkpoint": "models/model.pt",
+  "winner_metadata": "models/train_metadata.json",
+  "params_updated": true,
+  "results": [
+    {
+      "model_name": "densenet121",
+      "status": "ok",
+      "checkpoint": "models/candidates/densenet121.pt",
+      "metadata": "models/candidates/densenet121.json",
+      "val_accuracy": 0.9907907662082515,
+      "val_macro_f1": 0.9880163103446494,
+      "mlflow_run_id": "b44a72f9bce34113b15dda7ce98958b2"
+    },
+    {
+      "model_name": "resnet50",
+      "status": "ok",
+      "checkpoint": "models/candidates/resnet50.pt",
+      "metadata": "models/candidates/resnet50.json",
+      "val_accuracy": 0.9891944990176817,
+      "val_macro_f1": 0.9839064889228878,
+      "mlflow_run_id": "ae1c560d8e20430a938c5afe86de4e2e"
+    }
+  ],
+  "test_metrics": {
+    "accuracy": 0.9920216030440653,
+    "macro_f1": 0.9897376519953657,
+    "weighted_f1": 0.992069564919323
+  }
+}
