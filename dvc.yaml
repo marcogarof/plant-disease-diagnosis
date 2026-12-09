@@ -76,8 +76,7 @@ stages:
       - train.mlflow_experiment
       - evaluate
     metrics:
-      - reports/eval_metrics.json:
-          cache: false
+      - reports/eval_metrics.json
     outs:
       - reports/eval_per_class.csv
       - reports/confusion_matrix.csv
