@@ -28,3 +28,22 @@ train:
 
 evaluate:
   split: test  # Model selection used val; the final model is evaluated once on test
+
+field_data:
+  source: geraldmc/plantdoc-full
+  revision: bd2f049c3900606ab5713ac08cc750d52a503eb9
+  val_ratio: 0.15  # Share of the official PlantDoc train; the official test is kept
+
+finetune:
+  batch_size: 32
+  num_workers: 4
+  samples_per_epoch: 4000
+  field_fraction: 0.5  # Share of field images in each epoch
+  label_smoothing: 0.1
+  weight_decay: 0.0001
+  min_source_macro_f1: 0.95  # Epochs that forget PlantVillage are not kept
+  source_val_samples: 1520
+  phases:
+    - {name: head, epochs: 2, learning_rate: 0.001}
+    - {name: last_block, epochs: 4, learning_rate: 0.0001}
+    - {name: full, epochs: 6, learning_rate: 0.00001}

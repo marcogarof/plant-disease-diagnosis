@@ -50,6 +50,17 @@ dependencies = [
 requires-python = "~=3.12.0"
 
 
+# CUDA builds of PyTorch on Windows; other platforms keep the PyPI wheels
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu130", marker = "sys_platform == 'win32'" }]
+torchvision = [{ index = "pytorch-cu130", marker = "sys_platform == 'win32'" }]
+
+
 [tool.ruff]
 line-length = 99
 src = ["plant_disease_diagnosis"]
