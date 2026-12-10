@@ -1,0 +1,165 @@
+stages:
+  download:
+    cmd: python -m plant_disease_diagnosis.dataset
+    deps:
+      - plant_disease_diagnosis/dataset.py
+    params:
+      - data.source
+      - data.revision
+      - data.variant
+    outs:
+      - data/raw/plantvillage
+
+  manifest:
+    cmd: python -m plant_disease_diagnosis.features
+    deps:
+      - data/raw/plantvillage
+      - plant_disease_diagnosis/features.py
+    params:
+      - data.variant
+    outs:
+      - data/interim/manifest.csv
+      - data/processed/labels.json
+
+  split:
+    cmd: python -m plant_disease_diagnosis.splitting
+    deps:
+      - data/interim/manifest.csv
+      - plant_disease_diagnosis/splitting.py
+    params:
+      - split.seed
+      - split.ratios
+    outs:
+      - data/processed/train.csv
+      - data/processed/val.csv
+      - data/processed/test.csv
+
+  train:
+    cmd: python -m plant_disease_diagnosis.modeling.train
+    deps:
+      - data/raw/plantvillage
+      - data/processed/train.csv
+      - data/processed/val.csv
+      - data/processed/labels.json
+      - plant_disease_diagnosis/config.py
+      - plant_disease_diagnosis/modeling/data.py
+      - plant_disease_diagnosis/modeling/model.py
+      - plant_disease_diagnosis/modeling/tracking.py
+      - plant_disease_diagnosis/modeling/evaluate.py
+      - plant_disease_diagnosis/modeling/train.py
+    params:
+      - split.seed
+      - train
+    outs:
+      - models/model.pt
+      - models/train_metadata.json
+
+  evaluate:
+    cmd: python -m plant_disease_diagnosis.modeling.evaluate
+    deps:
+      - models/model.pt
+      - models/train_metadata.json
+      - data/raw/plantvillage
+      - data/processed/val.csv
+      - data/processed/test.csv
+      - data/processed/labels.json
+      - plant_disease_diagnosis/config.py
+      - plant_disease_diagnosis/modeling/data.py
+      - plant_disease_diagnosis/modeling/model.py
+      - plant_disease_diagnosis/modeling/tracking.py
+      - plant_disease_diagnosis/modeling/evaluate.py
+    params:
+      - split.seed
+      - train.batch_size
+      - train.num_workers
+      - train.device
+      - train.mlflow_experiment
+      - evaluate
+    metrics:
+      - reports/eval_metrics.json
+    outs:
+      - reports/eval_per_class.csv
+      - reports/confusion_matrix.csv
+      - reports/figures/confusion_matrix.png
+
+  field_download:
+    cmd: python -m plant_disease_diagnosis.field.download
+    deps:
+      - plant_disease_diagnosis/field/download.py
+    params:
+      - field_data.source
+      - field_data.revision
+    outs:
+      - data/external/plantdoc
+
+  field_split:
+    cmd: python -m plant_disease_diagnosis.field.split
+    deps:
+      - data/external/plantdoc
+      - data/processed/labels.json
+      - plant_disease_diagnosis/field/split.py
+    params:
+      - split.seed
+      - field_data.val_ratio
+    outs:
+      - data/external/plantdoc_images
+      - data/processed/field_train.csv
+      - data/processed/field_val.csv
+      - data/processed/field_test.csv
+
+  field_baseline:
+    cmd: python -m plant_disease_diagnosis.field.evaluate --model baseline
+    deps:
+      - models/model.pt
+      - data/raw/plantvillage
+      - data/processed/test.csv
+      - data/external/plantdoc_images
+      - data/processed/field_test.csv
+      - plant_disease_diagnosis/field/data.py
+      - plant_disease_diagnosis/field/metrics.py
+      - plant_disease_diagnosis/field/evaluate.py
+    params:
+      - finetune.batch_size
+    metrics:
+      - reports/field_baseline.json
+    outs:
+      - reports/field_baseline_per_class.csv
+
+  finetune:
+    cmd: python -m plant_disease_diagnosis.field.finetune
+    deps:
+      - models/model.pt
+      - data/raw/plantvillage
+      - data/processed/train.csv
+      - data/processed/val.csv
+      - data/external/plantdoc_images
+      - data/processed/field_train.csv
+      - data/processed/field_val.csv
+      - plant_disease_diagnosis/field/data.py
+      - plant_disease_diagnosis/field/metrics.py
+      - plant_disease_diagnosis/field/finetune.py
+    params:
+      - split.seed
+      - finetune
+    outs:
+      - models/finetuned.pt
+      - models/finetune_metadata.json
+
+  field_finetuned:
+    cmd: python -m plant_disease_diagnosis.field.evaluate --model finetuned
+    deps:
+      - models/finetuned.pt
+      - models/finetune_metadata.json
+      - data/raw/plantvillage
+      - data/processed/test.csv
+      - data/external/plantdoc_images
+      - data/processed/field_test.csv
+      - plant_disease_diagnosis/field/data.py
+      - plant_disease_diagnosis/field/metrics.py
+      - plant_disease_diagnosis/field/evaluate.py
+    params:
+      - finetune.batch_size
+    metrics:
+      - reports/field_finetuned.json
+    outs:
+      - reports/field_finetuned_per_class.csv

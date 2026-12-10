@@ -10,7 +10,6 @@ authors = [
   { name = "Marco Garofalo", email = "marcogarofalo08@gmail.com" },
   { name = "Luan Nurja", email = "nurjaluan5@gmail.com" },
 ]
-license = { file = "LICENSE" }
 readme = "README.md"
 classifiers = [
     "Programming Language :: Python :: 3",
@@ -49,6 +48,21 @@ dependencies = [
     "uvicorn[standard]>=0.54.0",
 ]
 requires-python = "~=3.12.0"
+
+
+# CUDA builds of PyTorch on Windows; other platforms keep the PyPI wheels
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv]
+# Without this the resolver falls back to graphene 2.0, which breaks the MLflow UI
+constraint-dependencies = ["graphene>=3.4"]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu130", marker = "sys_platform == 'win32'" }]
+torchvision = [{ index = "pytorch-cu130", marker = "sys_platform == 'win32'" }]
 
 
 [tool.ruff]

@@ -1,5 +1,10 @@
 # Data
-/data/
+/data/raw/*
+/data/interim/*
+/data/processed/*
+/data/external/*
+!/data/**/.gitkeep
+!/data/**/*.dvc
 
 # Mac OS-specific storage files
 .DS_Store
@@ -199,3 +204,20 @@ mlruns/
 
 # DVC-tracked model artifacts (only the placeholder is committed)
 models/*.pt
+models/train_metadata.json
+# Per-candidate checkpoints produced by the model-selection script
+models/candidates/
+
+# Training logs (kept on disk, not in version control)
+reports/*.log
+
+# Generated evaluation outputs (reproduced by evaluate; copies live in DVC/MLflow).
+# reports/selection.json is committed because it records the model choice.
+reports/eval_metrics.json
+reports/eval_per_class.csv
+reports/confusion_matrix.csv
+reports/figures/confusion_matrix.png
+models/finetune*.pt
+models/finetune*.json
+reports/field_*.json
+reports/field_*.csv

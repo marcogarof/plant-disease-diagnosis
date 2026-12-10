@@ -1,0 +1,451 @@
+schema: '2.0'
+stages:
+  download:
+    cmd: python -m plant_disease_diagnosis.dataset
+    deps:
+    - path: plant_disease_diagnosis/dataset.py
+      hash: md5
+      md5: a72cd9455e5fd42e4498d6a5863529da
+      size: 2216
+    params:
+      params.yaml:
+        data.revision: 9e97599868962bd0079b8db4b7f1efa9185fa1e7
+        data.source: mohanty/PlantVillage
+        data.variant: color
+    outs:
+    - path: data/raw/plantvillage
+      hash: md5
+      md5: 1f069da0e353de79c70bfb3bb591e267.dir
+      size: 853215248
+      nfiles: 54306
+  manifest:
+    cmd: python -m plant_disease_diagnosis.features
+    deps:
+    - path: data/raw/plantvillage
+      hash: md5
+      md5: 1f069da0e353de79c70bfb3bb591e267.dir
+      size: 853215248
+      nfiles: 54306
+    - path: plant_disease_diagnosis/features.py
+      hash: md5
+      md5: 986da5b85e68c3155f02ee9e3cd9c663
+      size: 3518
+    params:
+      params.yaml:
+        data.variant: color
+    outs:
+    - path: data/interim/manifest.csv
+      hash: md5
+      md5: a976391630e32a38a58777ac8c96c57d
+      size: 10444157
+    - path: data/processed/labels.json
+      hash: md5
+      md5: 7aac80deef4711f60be61fdb92dea38a
+      size: 1395
+  split:
+    cmd: python -m plant_disease_diagnosis.splitting
+    deps:
+    - path: data/interim/manifest.csv
+      hash: md5
+      md5: a976391630e32a38a58777ac8c96c57d
+      size: 10444157
+    - path: plant_disease_diagnosis/splitting.py
+      hash: md5
+      md5: eefed3844f007cfc7a1e3b8f4c3d819a
+      size: 2331
+    params:
+      params.yaml:
+        split.ratios:
+          train: 0.7
+          val: 0.15
+          test: 0.15
+        split.seed: 42
+    outs:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 217de8ad563b61e6ef67a59dce006059
+      size: 1569327
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 10bf0bf8226564464855cc47a7ae3402
+      size: 7309289
+    - path: data/processed/val.csv
+      hash: md5
+      md5: 08c405e11f8b3a385bfb1dbe1522d8ac
+      size: 1565659
+  train:
+    cmd: python -m plant_disease_diagnosis.modeling.train
+    deps:
+    - path: data/processed/labels.json
+      hash: md5
+      md5: 7aac80deef4711f60be61fdb92dea38a
+      size: 1395
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 10bf0bf8226564464855cc47a7ae3402
+      size: 7309289
+    - path: data/processed/val.csv
+      hash: md5
+      md5: 08c405e11f8b3a385bfb1dbe1522d8ac
+      size: 1565659
+    - path: data/raw/plantvillage
+      hash: md5
+      md5: 1f069da0e353de79c70bfb3bb591e267.dir
+      size: 853215248
+      nfiles: 54306
+    - path: plant_disease_diagnosis/config.py
+      hash: md5
+      md5: d81ddfd747d70f5eef458ac6849210b9
+      size: 1173
+    - path: plant_disease_diagnosis/modeling/data.py
+      hash: md5
+      md5: b698795f4a70e72107e15a809a3efc8d
+      size: 6670
+    - path: plant_disease_diagnosis/modeling/evaluate.py
+      hash: md5
+      md5: 2b7f209c0c88720f0c0a1d7d69d18ffb
+      size: 12408
+    - path: plant_disease_diagnosis/modeling/model.py
+      hash: md5
+      md5: 2288345394f7428b61e080488a6c2231
+      size: 3055
+    - path: plant_disease_diagnosis/modeling/tracking.py
+      hash: md5
+      md5: 3d6a87b65992c33252506734cc9f3544
+      size: 2801
+    - path: plant_disease_diagnosis/modeling/train.py
+      hash: md5
+      md5: cfa3d50bab38e52de4f0d0eb68cfdd22
+      size: 15851
+    params:
+      params.yaml:
+        split.seed: 42
+        train:
+          model_name: densenet121
+          pretrained: true
+          freeze_backbone: false
+          epochs: 3
+          batch_size: 16
+          learning_rate: 0.0001
+          weight_decay: 0.0001
+          scheduler: cosine
+          use_class_weights: true
+          num_workers: 0
+          device: auto
+          mlflow_experiment: plant-disease-diagnosis
+    outs:
+    - path: models/model.pt
+      hash: md5
+      md5: e961f5e7b587855d995017d875db68ad
+      size: 28545180
+    - path: models/train_metadata.json
+      hash: md5
+      md5: 11f5f967e6a19207052b1979222ed444
+      size: 776
+  evaluate:
+    cmd: python -m plant_disease_diagnosis.modeling.evaluate
+    deps:
+    - path: data/processed/labels.json
+      hash: md5
+      md5: 7aac80deef4711f60be61fdb92dea38a
+      size: 1395
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 217de8ad563b61e6ef67a59dce006059
+      size: 1569327
+    - path: data/processed/val.csv
+      hash: md5
+      md5: 08c405e11f8b3a385bfb1dbe1522d8ac
+      size: 1565659
+    - path: data/raw/plantvillage
+      hash: md5
+      md5: 1f069da0e353de79c70bfb3bb591e267.dir
+      size: 853215248
+      nfiles: 54306
+    - path: models/model.pt
+      hash: md5
+      md5: e961f5e7b587855d995017d875db68ad
+      size: 28545180
+    - path: models/train_metadata.json
+      hash: md5
+      md5: 11f5f967e6a19207052b1979222ed444
+      size: 776
+    - path: plant_disease_diagnosis/config.py
+      hash: md5
+      md5: d81ddfd747d70f5eef458ac6849210b9
+      size: 1173
+    - path: plant_disease_diagnosis/modeling/data.py
+      hash: md5
+      md5: b698795f4a70e72107e15a809a3efc8d
+      size: 6670
+    - path: plant_disease_diagnosis/modeling/evaluate.py
+      hash: md5
+      md5: 2b7f209c0c88720f0c0a1d7d69d18ffb
+      size: 12408
+    - path: plant_disease_diagnosis/modeling/model.py
+      hash: md5
+      md5: 2288345394f7428b61e080488a6c2231
+      size: 3055
+    - path: plant_disease_diagnosis/modeling/tracking.py
+      hash: md5
+      md5: 3d6a87b65992c33252506734cc9f3544
+      size: 2801
+    params:
+      params.yaml:
+        evaluate:
+          split: test
+        split.seed: 42
+        train.batch_size: 16
+        train.device: auto
+        train.mlflow_experiment: plant-disease-diagnosis
+        train.num_workers: 0
+    outs:
+    - path: reports/confusion_matrix.csv
+      hash: md5
+      md5: 934406e16465707fe69f9eaf9daa2f37
+      size: 4933
+    - path: reports/eval_metrics.json
+      hash: md5
+      md5: 113b8561a493008d304f497e3ea2ad96
+      size: 337
+    - path: reports/eval_per_class.csv
+      hash: md5
+      md5: 8697787d703ab567f9bfe651c3e866b1
+      size: 2429
+    - path: reports/figures/confusion_matrix.png
+      hash: md5
+      md5: 522a5945cb7696a65d54fc1ec33b3b20
+      size: 268749
+  field_download:
+    cmd: python -m plant_disease_diagnosis.field.download
+    deps:
+    - path: plant_disease_diagnosis/field/download.py
+      hash: md5
+      md5: 3732c047bdc0b73415248113eb5e1655
+      size: 855
+    params:
+      params.yaml:
+        field_data.revision: bd2f049c3900606ab5713ac08cc750d52a503eb9
+        field_data.source: geraldmc/plantdoc-full
+    outs:
+    - path: data/external/plantdoc
+      hash: md5
+      md5: c61d43fd983ba69f302e3d6b991af191.dir
+      size: 991316688
+      nfiles: 2
+  field_split:
+    cmd: python -m plant_disease_diagnosis.field.split
+    deps:
+    - path: data/external/plantdoc
+      hash: md5
+      md5: c61d43fd983ba69f302e3d6b991af191.dir
+      size: 991316688
+      nfiles: 2
+    - path: data/processed/labels.json
+      hash: md5
+      md5: 7aac80deef4711f60be61fdb92dea38a
+      size: 1395
+    - path: plant_disease_diagnosis/field/split.py
+      hash: md5
+      md5: fe27e9721abd228cf856c97645d2ca6d
+      size: 3583
+    params:
+      params.yaml:
+        field_data.val_ratio: 0.15
+        split.seed: 42
+    outs:
+    - path: data/external/plantdoc_images
+      hash: md5
+      md5: 0b80eb3ee1807bda1d397f5bbd57c07e.dir
+      size: 990636495
+      nfiles: 2566
+    - path: data/processed/field_test.csv
+      hash: md5
+      md5: 83532266c8f638e4da140d28e66308ba
+      size: 15064
+    - path: data/processed/field_train.csv
+      hash: md5
+      md5: 28d5f635b6ba4d583b745e3e760d9679
+      size: 127205
+    - path: data/processed/field_val.csv
+      hash: md5
+      md5: 54981dc1324fc2bf004ac45681ddd451
+      size: 22428
+  field_baseline:
+    cmd: python -m plant_disease_diagnosis.field.evaluate --model baseline
+    deps:
+    - path: data/external/plantdoc_images
+      hash: md5
+      md5: 0b80eb3ee1807bda1d397f5bbd57c07e.dir
+      size: 990636495
+      nfiles: 2566
+    - path: data/processed/field_test.csv
+      hash: md5
+      md5: 83532266c8f638e4da140d28e66308ba
+      size: 15064
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 217de8ad563b61e6ef67a59dce006059
+      size: 1569327
+    - path: data/raw/plantvillage
+      hash: md5
+      md5: 1f069da0e353de79c70bfb3bb591e267.dir
+      size: 853215248
+      nfiles: 54306
+    - path: models/model.pt
+      hash: md5
+      md5: e961f5e7b587855d995017d875db68ad
+      size: 28545180
+    - path: plant_disease_diagnosis/field/data.py
+      hash: md5
+      md5: 39027f309fdb56a8ce6670ac827f806c
+      size: 2293
+    - path: plant_disease_diagnosis/field/evaluate.py
+      hash: md5
+      md5: 77ef5b60151fc6dc18d888a5f5b3f216
+      size: 4619
+    - path: plant_disease_diagnosis/field/metrics.py
+      hash: md5
+      md5: 928d6c573acdddc617405153249d3bf8
+      size: 1674
+    params:
+      params.yaml:
+        finetune.batch_size: 32
+    outs:
+    - path: reports/field_baseline.json
+      hash: md5
+      md5: f24e8b979bf54139aabe88e7e5a88960
+      size: 355
+    - path: reports/field_baseline_per_class.csv
+      hash: md5
+      md5: dee5ad509b15609093a1afc81ba7d665
+      size: 1096
+  finetune:
+    cmd: python -m plant_disease_diagnosis.field.finetune
+    deps:
+    - path: data/external/plantdoc_images
+      hash: md5
+      md5: 0b80eb3ee1807bda1d397f5bbd57c07e.dir
+      size: 990636495
+      nfiles: 2566
+    - path: data/processed/field_train.csv
+      hash: md5
+      md5: 28d5f635b6ba4d583b745e3e760d9679
+      size: 127205
+    - path: data/processed/field_val.csv
+      hash: md5
+      md5: 54981dc1324fc2bf004ac45681ddd451
+      size: 22428
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 10bf0bf8226564464855cc47a7ae3402
+      size: 7309289
+    - path: data/processed/val.csv
+      hash: md5
+      md5: 08c405e11f8b3a385bfb1dbe1522d8ac
+      size: 1565659
+    - path: data/raw/plantvillage
+      hash: md5
+      md5: 1f069da0e353de79c70bfb3bb591e267.dir
+      size: 853215248
+      nfiles: 54306
+    - path: models/model.pt
+      hash: md5
+      md5: e961f5e7b587855d995017d875db68ad
+      size: 28545180
+    - path: plant_disease_diagnosis/field/data.py
+      hash: md5
+      md5: 39027f309fdb56a8ce6670ac827f806c
+      size: 2293
+    - path: plant_disease_diagnosis/field/finetune.py
+      hash: md5
+      md5: e527c10176239b8722df30432d957a30
+      size: 10789
+    - path: plant_disease_diagnosis/field/metrics.py
+      hash: md5
+      md5: 928d6c573acdddc617405153249d3bf8
+      size: 1674
+    params:
+      params.yaml:
+        finetune:
+          batch_size: 32
+          num_workers: 4
+          samples_per_epoch: 4000
+          field_fraction: 0.5
+          label_smoothing: 0.1
+          weight_decay: 0.0001
+          min_source_macro_f1: 0.95
+          source_val_samples: 1520
+          phases:
+          - name: head
+            epochs: 2
+            learning_rate: 0.001
+          - name: last_block
+            epochs: 4
+            learning_rate: 0.0001
+          - name: full
+            epochs: 6
+            learning_rate: 1e-05
+        split.seed: 42
+    outs:
+    - path: models/finetune_metadata.json
+      hash: md5
+      md5: d3061d9c264b990c34d3b461ac83200b
+      size: 233
+    - path: models/finetuned.pt
+      hash: md5
+      md5: 3f47b8c53b1ae85bb1a18d1bbf6e777a
+      size: 28543586
+  field_finetuned:
+    cmd: python -m plant_disease_diagnosis.field.evaluate --model finetuned
+    deps:
+    - path: data/external/plantdoc_images
+      hash: md5
+      md5: 0b80eb3ee1807bda1d397f5bbd57c07e.dir
+      size: 990636495
+      nfiles: 2566
+    - path: data/processed/field_test.csv
+      hash: md5
+      md5: 83532266c8f638e4da140d28e66308ba
+      size: 15064
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 217de8ad563b61e6ef67a59dce006059
+      size: 1569327
+    - path: data/raw/plantvillage
+      hash: md5
+      md5: 1f069da0e353de79c70bfb3bb591e267.dir
+      size: 853215248
+      nfiles: 54306
+    - path: models/finetune_metadata.json
+      hash: md5
+      md5: d3061d9c264b990c34d3b461ac83200b
+      size: 233
+    - path: models/finetuned.pt
+      hash: md5
+      md5: 3f47b8c53b1ae85bb1a18d1bbf6e777a
+      size: 28543586
+    - path: plant_disease_diagnosis/field/data.py
+      hash: md5
+      md5: 39027f309fdb56a8ce6670ac827f806c
+      size: 2293
+    - path: plant_disease_diagnosis/field/evaluate.py
+      hash: md5
+      md5: 77ef5b60151fc6dc18d888a5f5b3f216
+      size: 4619
+    - path: plant_disease_diagnosis/field/metrics.py
+      hash: md5
+      md5: 928d6c573acdddc617405153249d3bf8
+      size: 1674
+    params:
+      params.yaml:
+        finetune.batch_size: 32
+    outs:
+    - path: reports/field_finetuned.json
+      hash: md5
+      md5: 6b90850b7bf7fced03360b5882db80bc
+      size: 354
+    - path: reports/field_finetuned_per_class.csv
+      hash: md5
+      md5: 0ff6bf7e9c88f787784cb0ab4eb0f701
+      size: 1097
