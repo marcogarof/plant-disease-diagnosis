@@ -217,3 +217,7 @@ reports/eval_metrics.json
 reports/eval_per_class.csv
 reports/confusion_matrix.csv
 reports/figures/confusion_matrix.png
+models/finetune*.pt
+models/finetune*.json
+reports/field_*.json
+reports/field_*.csv

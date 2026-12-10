@@ -1,0 +1,2 @@
+# DVC hashes file bytes: keep LF so that dvc.lock matches on Windows too
+*.py text eol=lf
