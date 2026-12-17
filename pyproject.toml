@@ -72,7 +72,7 @@ src = ["plant_disease_diagnosis"]
 include = ["pyproject.toml", "plant_disease_diagnosis/**/*.py", "tests/**/*.py"]
 
 [tool.ruff.lint]
-extend-select = ["I", "F", "W", "B", "UP", "PL"]  # Add import sorting
+extend-select = ["I", "F", "W", "B", "UP", "PL", "SIM", "C4", "T20"]  # Add import sorting
 
 [tool.ruff.lint.per-file-ignores]
 # Fixed numbers in assertions are normal in tests
