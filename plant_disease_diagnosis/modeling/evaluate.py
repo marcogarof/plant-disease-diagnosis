@@ -56,12 +56,12 @@ def run_inference(
     preds_list: list[np.ndarray] = []
 
     for images, labels in dataloader:
-        images = images.to(device, non_blocking=(device.type == "cuda"))
+        images_dev = images.to(device, non_blocking=(device.type == "cuda"))
         labels_dev = labels.to(device, non_blocking=(device.type == "cuda"))
-        logits = model(images)
+        logits = model(images_dev)
         if criterion is not None:
             loss = criterion(logits, labels_dev)
-            batch_size = images.size(0)
+            batch_size = images_dev.size(0)
             total_loss += float(loss.item()) * batch_size
             total_samples += batch_size
 
@@ -152,7 +152,7 @@ def _read_train_metadata(
     return json.loads(metadata_path.read_text(encoding="utf-8"))
 
 
-def evaluate_model(
+def evaluate_model(  # noqa: PLR0915
     split: str,
     checkpoint_path: Path = MODEL_PATH,
     metadata_path: Path | None = None,

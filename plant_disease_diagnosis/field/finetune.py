@@ -84,7 +84,7 @@ def _loader(dataset, batch_size: int, num_workers: int, sampler=None) -> DataLoa
     )
 
 
-def finetune_model(
+def finetune_model(  # noqa: PLR0915
     smoke_test: bool = False,
     checkpoint_path: Path = FINETUNED_PATH,
     metadata_path: Path = FINETUNED_METADATA_PATH,
@@ -182,10 +182,10 @@ def finetune_model(
                 train_mode(model)
                 total_loss, seen = 0.0, 0
                 for images, labels in tqdm(train_loader, desc=f"{phase} {epoch}", leave=False):
-                    images, labels = images.to(device), labels.to(device)
+                    images_dev, labels_dev = images.to(device), labels.to(device)
                     optimizer.zero_grad(set_to_none=True)
                     with torch.autocast(device.type, enabled=use_amp):
-                        loss = criterion(model(images), labels)
+                        loss = criterion(model(images_dev), labels_dev)
                     scaler.scale(loss).backward()
                     scaler.step(optimizer)
                     scaler.update()
