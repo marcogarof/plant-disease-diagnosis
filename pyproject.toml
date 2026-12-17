@@ -67,11 +67,12 @@ torchvision = [{ index = "pytorch-cu130", marker = "sys_platform == 'win32'" }]
 
 [tool.ruff]
 line-length = 99
+indent-width = 4
 src = ["plant_disease_diagnosis"]
-include = ["pyproject.toml", "plant_disease_diagnosis/**/*.py"]
+include = ["pyproject.toml", "plant_disease_diagnosis/**/*.py", "tests/**/*.py"]
 
 [tool.ruff.lint]
-extend-select = ["I"]  # Add import sorting
+extend-select = ["I", "F", "W", "B", "UP", "PL"]  # Add import sorting
 
 [tool.ruff.lint.isort]
 known-first-party = ["plant_disease_diagnosis"]
