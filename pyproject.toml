@@ -85,9 +85,29 @@ extend-select = ["I", "F", "W", "B", "UP", "PL", "SIM", "C4", "T20"]  # Add impo
 known-first-party = ["plant_disease_diagnosis"]
 force-sort-within-sections = true
 
+[tool.pylint.main]
+fail-under = 9.5
+
+[tool.pylint.format]
+max-line-length = 99
+
+[tool.pylint."messages control"]
+# Docstrings are kept short on purpose; size limits are already covered by ruff (PL rules)
+disable = [
+    "missing-module-docstring",
+    "missing-function-docstring",
+    "too-many-arguments",
+    "too-many-positional-arguments",
+    "too-many-locals",
+    "too-many-statements",
+    "superfluous-parens",
+    "duplicate-code",
+]
+
 [dependency-groups]
 dev = [
     "locust>=2.47.0",
+    "pylint>=4.2.0",
     "pytest-cov>=7.1.0",
 ]
 

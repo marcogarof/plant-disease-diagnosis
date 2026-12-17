@@ -30,7 +30,7 @@ LABELS_FILE = PROCESSED_DATA_DIR / "labels.json"
 
 def load_params(path: Path = PARAMS_FILE) -> dict[str, Any]:
     """Load the shared project parameters from params.yaml."""
-    with open(path) as file:
+    with open(path, encoding="utf-8") as file:
         return yaml.safe_load(file)
 
 

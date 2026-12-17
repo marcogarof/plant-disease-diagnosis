@@ -36,7 +36,7 @@ from plant_disease_diagnosis.modeling.tracking import collect_provenance_tags, c
 
 # Use non-interactive backend so plotting works in headless/CLI runs.
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+import matplotlib.pyplot as plt  # pylint: disable=C0413,C0411,C0412
 
 app = typer.Typer(add_completion=False)
 
