@@ -104,6 +104,10 @@ disable = [
     "duplicate-code",
 ]
 
+[tool.coverage.report]
+# The entry-point guard only runs when a script is launched from the command line
+exclude_also = ["if __name__ == .__main__.:"]
+
 [dependency-groups]
 dev = [
     "locust>=2.47.0",
