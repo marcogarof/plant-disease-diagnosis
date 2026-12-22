@@ -6,8 +6,9 @@ documentation refer to the same files.
 | Area | Path | Produced with |
 |---|---|---|
 | Test coverage | `reports/coverage.xml` | `pytest --cov=plant_disease_diagnosis --cov-report=xml` |
-| Ruff report | `reports/ruff_report.txt` | `ruff check` output |
-| Pylint report | `reports/pylint_report.txt` | `pylint plant_disease_diagnosis` output |
+| Ruff formatting | `reports/lint/ruff_format.txt` | `ruff format --check` output |
+| Ruff lint | `reports/lint/ruff_check.txt` | `ruff check` output |
+| Pylint report | `reports/lint/pylint.txt` | `pylint plant_disease_diagnosis` output |
 | Notebook linting | `reports/pynblint_report.txt` | Pynblint on `notebooks/1.0-ln-eda.ipynb` |
 | Data validation (Great Expectations) | `reports/gx_data_docs/` | GX Data Docs site |
 | Data quality (Deepchecks) | `reports/deepchecks_data.html` | Deepchecks vision data suite |
