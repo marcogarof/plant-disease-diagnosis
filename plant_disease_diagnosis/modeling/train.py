@@ -97,16 +97,16 @@ def _train_one_epoch(
 
     progress = tqdm(dataloader, desc=f"Epoch {epoch}/{total_epochs} [train]", leave=False)
     for images, labels in progress:
-        images = images.to(device, non_blocking=(device.type == "cuda"))
+        images_dev = images.to(device, non_blocking=(device.type == "cuda"))
         labels_dev = labels.to(device, non_blocking=(device.type == "cuda"))
 
         optimizer.zero_grad(set_to_none=True)
-        logits = model(images)
+        logits = model(images_dev)
         loss = criterion(logits, labels_dev)
         loss.backward()
         optimizer.step()
 
-        batch_size = images.size(0)
+        batch_size = images_dev.size(0)
         total_loss += float(loss.item()) * batch_size
         total_samples += batch_size
 
@@ -123,7 +123,7 @@ def _train_one_epoch(
     return avg_loss, acc, macro_f1
 
 
-def train_model(
+def train_model(  # noqa: PLR0915
     model_name: str | None = None,
     epochs: int | None = None,
     batch_size: int | None = None,
