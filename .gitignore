@@ -62,6 +62,8 @@ htmlcov/
 .cache
 nosetests.xml
 coverage.xml
+# Keep the QA coverage deliverable under reports/ tracked
+!reports/coverage.xml
 *.cover
 *.py,cover
 .hypothesis/
