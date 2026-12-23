@@ -255,7 +255,8 @@ def main(
                     max_samples=max_samples,
                     new_run=True,
                 )
-            except Exception as exc:  # noqa: BLE001 - keep going with the other candidates
+            # Keep going with the other candidates
+            except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
                 logger.exception(f"Candidate {model_name} failed: {exc}")
                 results.append(
                     {

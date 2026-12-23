@@ -1,0 +1,19 @@
+
+
+*********************************** PYNBLINT ***********************************
+
+NOTEBOOK: 1.0-ln-eda.ipynb
+    PATH: notebooks/1.0-ln-eda.ipynb
+
+
+STATISTICS
+
+╭────── Cells ───────╮ ╭── Markdown usage ───╮ ╭─ Code modularization ──╮
+│                    │ │                     │ │                        │
+│ Total cells: 19    │ │ Markdown titles: 11 │ │ Number of functions: 2 │
+│ Code cells: 8      │ │ Markdown lines: 18  │ │ Number of classes: 0   │
+│ Markdown cells: 11 │ │                     │ │                        │
+│ Raw cells: 0       │ ╰─────────────────────╯ ╰────────────────────────╯
+│                    │                                                   
+╰────────────────────╯                                                   
+────────────────────────────────────────────────────────────────────────────────
