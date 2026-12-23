@@ -100,6 +100,41 @@ make mcp           # run the MCP server (stdio)
 make docker-build  # build the API image
 ```
 
+## Testing
+
+```bash
+uv run pytest -q                                  # full test suite
+uv run pytest -q -m behavioral                    # model behavioral tests (MFT, INV, DIR)
+uv run pytest -q -m training                      # training pipeline tests
+uv run pytest --cov=plant_disease_diagnosis \
+  --cov-branch \
+  --cov-report=term-missing \
+  --cov-report=html:reports/coverage \
+  --cov-report=xml                                # coverage report
+```
+
+Reports are written to `reports/coverage/index.html` (HTML) and
+`reports/coverage.xml` (XML). On CPU the CUDA-only training test is skipped.
+Current combined coverage is 55%, below the 80% M3 target.
+
+## Static analysis
+
+```bash
+uv run ruff format --check > reports/lint/ruff_format.txt 2>&1
+uv run ruff check > reports/lint/ruff_check.txt 2>&1
+uv run pylint plant_disease_diagnosis > reports/lint/pylint.txt 2>&1
+
+NO_COLOR=1 TERM=dumb uvx --from 'pynblint==0.1.6' --with 'click==8.1.8' \
+  pynblint --yes notebooks/1.0-ln-eda.ipynb > reports/pynblint_report.txt 2>&1
+
+uv run python scripts/run_deepchecks_model.py
+```
+
+Reports are saved under `reports/lint/`, `reports/pynblint_report.txt`, and
+`reports/deepchecks_model*.html` (with `reports/deepchecks_model_comparison.json`).
+Deepchecks Vision requires `pytorch-ignite`, `opencv-python-headless`, and
+`scikit-image` in the environment.
+
 ## 5. MLOps tooling (course stack)
 
 | Module | Tools |
@@ -116,6 +151,8 @@ make docker-build  # build the API image
 - [x] M1 — CCDS structure, Git repo, DVC init, ML Canvas, project introduction
 - [ ] M2 — Data download + DVC pipeline running, MLflow experiments logged
 - [ ] M3 — Data/model test suites, coverage ≥ 80%
+  - [x] Test suites and static analysis (pytest, coverage report, Ruff, Pylint, Pynblint, Deepchecks model)
+  - [ ] Coverage ≥ 80% (current: 55%)
 - [ ] M4 — `/predict` + `/health`, MCP `diagnose_leaf`, model card
 - [ ] M5 — Docker image + CI/CD + cloud deployment
 - [ ] M6 — Prometheus/Grafana dashboards + drift alerting
