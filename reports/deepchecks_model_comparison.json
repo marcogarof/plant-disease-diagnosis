@@ -1,0 +1,30 @@
+{
+  "dataset": "data/processed/field_test.csv",
+  "num_samples": 236,
+  "evaluation_classes": 28,
+  "observed_classes": 27,
+  "models": {
+    "finetuned": {
+      "checkpoint": "models/finetuned.pt",
+      "report": "reports/deepchecks_model.html",
+      "metrics": {
+        "accuracy": 0.5805084745762712,
+        "macro_f1": 0.576214243046178,
+        "balanced_accuracy": 0.5790310512532735,
+        "top3_accuracy": 0.8601694915254238
+      },
+      "failed_checks": []
+    },
+    "baseline": {
+      "checkpoint": "models/model.pt",
+      "report": "reports/deepchecks_model_baseline.html",
+      "metrics": {
+        "accuracy": 0.3728813559322034,
+        "macro_f1": 0.33686828284529435,
+        "balanced_accuracy": 0.3774250440917108,
+        "top3_accuracy": 0.597457627118644
+      },
+      "failed_checks": []
+    }
+  }
+}
